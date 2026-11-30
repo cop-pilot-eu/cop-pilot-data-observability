@@ -35,7 +35,7 @@ export class AppService {
   }
 
   async retrieveClusters(): Promise<SelectOption[]> {
-    this.logger.log('Retrieving clusters');
+    this.logger.debug('Retrieving clusters');
     const clusters = await this.brokerRepository
       .createQueryBuilder('broker')
       .select('broker.org', 'org')
@@ -50,7 +50,7 @@ export class AppService {
   }
 
   async retrieveBrokersByCluster(org: string): Promise<SelectOption[]> {
-    this.logger.log(`Retrieving brokers for cluster: ${org}`);
+    this.logger.debug(`Retrieving brokers for cluster: ${org}`);
     const brokers = await this.brokerRepository
       .createQueryBuilder('broker')
       .select('broker.id', 'id')
@@ -65,7 +65,7 @@ export class AppService {
   }
 
   async retrieveEntitiesByBroker(brokerId: string): Promise<string[]> {
-    this.logger.log(`Retrieving entities for broker: ${brokerId}`);
+    this.logger.debug(`Retrieving entities for broker: ${brokerId}`);
     const entityIds = await this.repository
       .createQueryBuilder('contextHistory')
       .select('contextHistory.entityId', 'id')

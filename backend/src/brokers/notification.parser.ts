@@ -18,7 +18,7 @@ export function parseNotification(
   body: unknown,
   receivedAt: Date,
 ): CreateContextHistory[] {
-  const entities = extractEntities(body);
+  const entities = extractEntities(broker.id, body);
   const rows: CreateContextHistory[] = [];
 
   for (const entity of entities) {
@@ -33,14 +33,15 @@ export function parseNotification(
 
     // source has no trustworthy timestamp, or it didn't resolve — fall back
     // to receive time rather than drop the row.
-    const observedAt =
-      (entityConfig.observedAtSource &&
-        resolveObservedAt(
-          entity,
-          entityConfig.observedAtSource,
-          broker.sourceTimeZone,
-        )) ||
-      receivedAt;
+    const source = entityConfig.observedAtSource;
+    const resolved =
+      source && resolveObservedAt(entity, source, broker.sourceTimeZone);
+    if (source && !resolved) {
+      logger.warn(
+        `[${broker.id}] ${entityType} ${String(entity.id)}: observedAt source "${source}" missing or unreadable (${JSON.stringify(entity[source.split('.')[0]])}), using receive time`,
+      );
+    }
+    const observedAt = resolved || receivedAt;
 
     for (const field of entityConfig.fields) {
       // a field missing from
@@ -74,10 +75,12 @@ export function parseNotification(
 
 // malformed envelope
 // (no `data` array, or a non-object body) -> 400, not 500, log raw payload at warn.
-function extractEntities(body: unknown): RawEntity[] {
+function extractEntities(brokerId: string, body: unknown): RawEntity[] {
   const data = (body as { data?: unknown } | null)?.data;
   if (typeof body !== 'object' || body === null || !Array.isArray(data)) {
-    logger.warn(`malformed notification envelope: ${JSON.stringify(body)}`);
+    logger.warn(
+      `[${brokerId}] malformed notification envelope: ${JSON.stringify(body)}`,
+    );
     throw new BadRequestException(
       'Notification envelope must be an object with a data array',
     );

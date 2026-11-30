@@ -1,3 +1,8 @@
+import {
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { AppController } from './app.controller';
 import { StatsPayloadDTO, StatsResponse } from './dto';
 
@@ -75,6 +80,47 @@ describe('AppController', () => {
       'enakronic',
     );
     expect(res).toStrictEqual(mockBrokers);
+  });
+
+  it('logs the lost rows and returns 500 when the insert fails', async () => {
+    mockAppService.insertContextHistory = jest
+      .fn()
+      .mockRejectedValue(new Error('db down'));
+    const logError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const body = {
+      data: [
+        {
+          id: 'urn:ngsi-ld:Digester:SERVER1:D1',
+          type: 'Digester',
+          pH: { type: 'Number', value: 9 },
+        },
+      ],
+    };
+
+    await expect(
+      controller.createContextHistory('cluster3e-uc3', body),
+    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    expect(logError).toHaveBeenCalledWith(
+      `[cluster3e-uc3] insert failed, 1 row(s) lost (Digester urn:ngsi-ld:Digester:SERVER1:D1): db down, payload: ${JSON.stringify(body)}`,
+      expect.any(String),
+    );
+    logError.mockRestore();
+  });
+
+  it('warns and returns 404 for an unknown broker', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    await expect(
+      controller.createContextHistory('nope', { data: [] }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(warn).toHaveBeenCalledWith(
+      'unknown broker in notification URL: nope',
+    );
+    warn.mockRestore();
   });
 
   it('should retrieve entities', async () => {

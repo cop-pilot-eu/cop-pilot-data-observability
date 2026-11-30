@@ -1,11 +1,19 @@
-import { Logger } from '@nestjs/common';
+import { ConsoleLogger, Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { AppConfig, AppConfigDTO } from './common';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const prod = process.env.NODE_ENV === 'production';
+  const app = await NestFactory.create(AppModule, {
+    logger: new ConsoleLogger({
+      json: prod,
+      logLevels: prod
+        ? ['log', 'warn', 'error', 'fatal']
+        : ['verbose', 'debug', 'log', 'warn', 'error', 'fatal'],
+    }),
+  });
   const appConfig = app.get<AppConfigDTO>(AppConfig.KEY);
   const logger = new Logger('Bootstrap');
 

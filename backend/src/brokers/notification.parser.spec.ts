@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { getBroker } from './brokers.const';
 import { BrokerConfig } from './brokers.types';
 import { parseNotification } from './notification.parser';
@@ -91,10 +91,17 @@ describe('parseNotification', () => {
     expect(rows).toStrictEqual([]);
   });
 
-  it('rejects a malformed envelope with 400', () => {
-    expect(() => parseNotification(broker, {}, receivedAt)).toThrow(
-      BadRequestException,
+  it('rejects a malformed envelope with 400 and warns with the payload', () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    expect(() =>
+      parseNotification(broker, { subscriptionId: 'sub-1' }, receivedAt),
+    ).toThrow(BadRequestException);
+    expect(warn).toHaveBeenCalledWith(
+      `[${broker.id}] malformed notification envelope: {"subscriptionId":"sub-1"}`,
     );
+    warn.mockRestore();
   });
 });
 
@@ -244,7 +251,10 @@ describe('parseNotification — cluster4 (OneSource)', () => {
     );
   });
 
-  it('falls back to receivedAt when the metadata timestamp is missing', () => {
+  it('falls back to receivedAt and warns when the metadata timestamp is missing', () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
     const bareEntity = {
       id: 'urn:ngsi-ld:TemperatureSensorAggregator:104',
       type: 'TemperatureSensorAggregator',
@@ -257,5 +267,9 @@ describe('parseNotification — cluster4 (OneSource)', () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0].observedAt).toBe(receivedAt);
+    expect(warn).toHaveBeenCalledWith(
+      `[${cluster4.id}] TemperatureSensorAggregator urn:ngsi-ld:TemperatureSensorAggregator:104: observedAt source "temperature.metadata.timestamp" missing or unreadable ({"type":"Number","value":26.8,"metadata":{}}), using receive time`,
+    );
+    warn.mockRestore();
   });
 });

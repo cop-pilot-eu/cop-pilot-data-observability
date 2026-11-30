@@ -1,6 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsObject, IsOptional, IsString, ValidateNested } from 'class-validator';
+import {
+  IsArray,
+  IsObject,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
 import { AttributeQualityReportDTO } from './attribute-quality-report.dto';
 import { DataDistributionReportDTO } from './data-distribution-report.dto';
 import { DataDriftReportDTO } from './data-drift-report.dto';

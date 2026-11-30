@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
   Param,
@@ -50,7 +51,10 @@ export class AppController {
     @Body() body: unknown,
   ): Promise<void> {
     const broker = getBroker(brokerId);
-    if (!broker) throw new NotFoundException(`Unknown broker: ${brokerId}`);
+    if (!broker) {
+      this.logger.warn(`unknown broker in notification URL: ${brokerId}`);
+      throw new NotFoundException(`Unknown broker: ${brokerId}`);
+    }
     const data =
       (body as { data?: { id?: unknown; type?: unknown }[] })?.data ?? [];
     for (const entity of data) {
@@ -59,7 +63,19 @@ export class AppController {
       );
     }
     const rows = parseNotification(broker, body, new Date());
-    if (rows.length) await this.appService.insertContextHistory(rows);
+    if (!rows.length) return;
+    try {
+      await this.appService.insertContextHistory(rows);
+    } catch (error) {
+      const entities = [
+        ...new Set(rows.map((row) => `${row.entityType} ${row.entityId}`)),
+      ];
+      this.logger.error(
+        `[${brokerId}] insert failed, ${rows.length} row(s) lost (${entities.join(', ')}): ${(error as Error).message}, payload: ${JSON.stringify(body)}`,
+        (error as Error).stack,
+      );
+      throw new InternalServerErrorException();
+    }
   }
 
   @Get('entities/:brokerId')
