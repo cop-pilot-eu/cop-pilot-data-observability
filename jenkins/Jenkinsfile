@@ -206,7 +206,7 @@ EOF
                         script {
                             lint('Data-analytics lint (ruff)', '''
                             docker run --rm --entrypoint bash "$AN_VALIDATE_IMG" -c \
-                              'uv run --no-sync ruff check . --extend-exclude notebooks && uv run --no-sync ruff format --check . --extend-exclude notebooks'
+                              'uv run --no-sync ruff check . && uv run --no-sync ruff format --check .'
                         ''')
                         }
                     }
