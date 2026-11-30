@@ -197,8 +197,12 @@ INSERT INTO migrations ("timestamp", name) VALUES (1770719455439,'ContextHistory
 # 🗄️ DB shell (the project name must match)
 docker compose -p cop-pilot-data-observability exec db psql -U <user> -d timescaledb
 
-# 📜 Logs
-docker compose -p cop-pilot-data-observability logs -f backend
+# 📜 Logs: all containers log to the host's journald, so logs survive deploys
+docker compose -p cop-pilot-data-observability logs -f backend   # current container only
+journalctl -t cop-pilot-data-observability-backend-1 -f          # across deploys
+journalctl -t cop-pilot-data-observability-backend-1 --since "2 hours ago" -o cat
+# Retention is set by the host's journald (/etc/systemd/journald.conf, SystemMaxUse=);
+# logs survive a reboot only with persistent storage (/var/log/journal).
 
 # ♻️ Restore a backup into the running DB (destructive for the objects in the dump; think first)
 docker compose -p cop-pilot-data-observability exec -T db pg_restore -U <user> -d timescaledb --clean --if-exists < backup.dump

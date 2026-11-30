@@ -16,8 +16,17 @@
 
 name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME must be set}
 
+# Logs go to the host's journald, so they survive container replacement on
+# every deploy (json-file logs are deleted with the container). The tag is the
+# container name, which is stable across deploys:
+#   journalctl -t cop-pilot-data-observability-backend-1 -f
+# `docker compose logs` keeps working (Docker reads journald back).
 x-restart: &restart
   restart: unless-stopped
+  logging:
+    driver: journald
+    options:
+      tag: "{{.Name}}"
 
 services:
   db:
